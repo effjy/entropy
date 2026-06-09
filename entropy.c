@@ -212,7 +212,7 @@ static int ask_int(const char *prompt) {
     if (!read_line(buf, sizeof(buf))) return -1;
     char *end;
     long v = strtol(buf, &end, 10);
-    if (end == buf || v <= 0) return -1;
+    if (end == buf || *end != '\0' || v <= 0) return -1;
     return (int)v;
 }
 
