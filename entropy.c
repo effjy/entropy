@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <sys/random.h>   /* getrandom() */
 #include <errno.h>
+#include <limits.h>
 
 #define MAX_PW 256
 
@@ -78,7 +79,8 @@ static int charset_size(const char *pw, int *out_classes) {
         else if (isupper(c)) upper = 1;
         else if (isdigit(c)) digit = 1;
         else if (c == ' ')   space = 1;
-        else                 symbol = 1;
+        else if (isgraph(c)) symbol = 1;   /* printable punctuation only */
+        /* non-printable bytes contribute no class */
     }
     int size = 0;
     if (lower)  size += 26;
@@ -102,13 +104,26 @@ static int repeated_chars(const char *pw) {
     return repeats;
 }
 
+/* A run is "sequential" only when all three characters belong to the same
+ * class (all letters or all digits), so cross-class runs like "9:;" or "/0"
+ * are not mistaken for sequences. */
+static int same_seq_class(unsigned char a, unsigned char b, unsigned char c) {
+    if (isalpha(a) && isalpha(b) && isalpha(c)) return 1;
+    if (isdigit(a) && isdigit(b) && isdigit(c)) return 1;
+    return 0;
+}
+
 static int sequential_chars(const char *pw) {
     int seq = 0;
     size_t len = strlen(pw);
     for (size_t i = 2; i < len; i++) {
-        char a = tolower((unsigned char)pw[i - 2]);
-        char b = tolower((unsigned char)pw[i - 1]);
-        char c = tolower((unsigned char)pw[i]);
+        unsigned char ra = (unsigned char)pw[i - 2];
+        unsigned char rb = (unsigned char)pw[i - 1];
+        unsigned char rc = (unsigned char)pw[i];
+        if (!same_seq_class(ra, rb, rc)) continue;
+        char a = (char)tolower(ra);
+        char b = (char)tolower(rb);
+        char c = (char)tolower(rc);
         if ((b == a + 1 && c == b + 1) ||
             (b == a - 1 && c == b - 1))
             seq++;
@@ -165,7 +180,12 @@ static void analyze(const char *pw) {
     int dict    = dictionary_coverage(norm);
 
     double penalty = 0.0;
-    penalty += repeats * bits_per_char;
+    /* Repeats are penalized, but capped so that a long password drawn from a
+     * small pool (which naturally repeats characters) is not driven to zero. */
+    double repeat_penalty = repeats * bits_per_char;
+    double repeat_cap = naive * 0.5;
+    if (repeat_penalty > repeat_cap) repeat_penalty = repeat_cap;
+    penalty += repeat_penalty;
     penalty += seq     * bits_per_char * 0.5;
     penalty += dict    * bits_per_char * 0.75;
     if (classes <= 1) penalty += naive * 0.10;
@@ -189,11 +209,21 @@ static void analyze(const char *pw) {
 
 /* ===================== INPUT HELPERS ===================== */
 
-/* Read a whole line (keeps spaces), strips trailing newline. */
+/* Read a whole line (keeps spaces), strips trailing newline.
+ * If the line is longer than the buffer, the overflow is drained from
+ * stdin so it cannot leak into the next prompt. */
 static int read_line(char *buf, size_t n) {
     if (!fgets(buf, (int)n, stdin)) return 0;
     size_t len = strlen(buf);
-    if (len && buf[len - 1] == '\n') buf[len - 1] = '\0';
+    if (len && buf[len - 1] == '\n') {
+        buf[len - 1] = '\0';
+    } else {
+        /* No newline read: either the line was truncated or EOF without
+         * newline. Drain the rest of the line if more is pending. */
+        int c;
+        while ((c = getchar()) != '\n' && c != EOF)
+            ;
+    }
     return 1;
 }
 
@@ -211,8 +241,10 @@ static int ask_int(const char *prompt) {
     printf("%s", prompt);
     if (!read_line(buf, sizeof(buf))) return -1;
     char *end;
+    errno = 0;
     long v = strtol(buf, &end, 10);
     if (end == buf || *end != '\0' || v <= 0) return -1;
+    if (errno == ERANGE || v > INT_MAX) return -1;   /* avoid overflow on cast */
     return (int)v;
 }
 
@@ -278,6 +310,10 @@ static void generate_interactive(void) {
         return;
     }
 
+    /* How many classes the user asked for; a password can only contain all
+     * of them if it is at least this long. */
+    int classes_selected = use_lower + use_upper + use_digit + use_symbol;
+
     char out[MAX_PW];
 
     /* Generate, retrying until every selected class appears at least once. */
@@ -292,7 +328,9 @@ static void generate_interactive(void) {
         if (use_upper  && !strpbrk(out, SET_UPPER))  ok = 0;
         if (use_digit  && !strpbrk(out, SET_DIGIT))  ok = 0;
         if (use_symbol && !strpbrk(out, SET_SYMBOL)) ok = 0;
-        if (ok || length < 4) break;          /* short pw may not fit all */
+        /* Stop if satisfied, or if the password is too short to ever hold
+         * every selected class. */
+        if (ok || length < classes_selected) break;
     } while (++attempts < 1000);
 
     printf("\nGenerated password: %s\n", out);
