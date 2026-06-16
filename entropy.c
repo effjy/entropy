@@ -1,6 +1,6 @@
 /*
- * Password Toolkit
- * ----------------
+ * Entropy
+ * -------
  * Interactive menu:
  *   1. Verify entropy   - naive vs. estimated "real" entropy
  *   2. Generate password - choose length and character classes
@@ -340,7 +340,7 @@ static void generate_interactive(void) {
 /* ===================== MENU ===================== */
 
 static void print_menu(void) {
-    printf("\n========= Password Toolkit =========\n");
+    printf("\n============= Entropy =============\n");
     printf("  1. Verify entropy of a password\n");
     printf("  2. Generate a password\n");
     printf("  3. Quit\n");

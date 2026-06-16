@@ -12,7 +12,7 @@
 
 </div>
 
-**Password Toolkit** is an interactive, terminal-based password generator and entropy calculator written in C. It combines a cryptographically secure password generator (backed by `getrandom()`) with a multi-factor entropy analyzer that estimates both the theoretical and real-world strength of any password you throw at it.
+**Entropy** is an interactive, terminal-based password generator and entropy calculator written in C. It combines a cryptographically secure password generator (backed by `getrandom()`) with a multi-factor entropy analyzer that estimates both the theoretical and real-world strength of any password you throw at it.
 
 Built for security-conscious users, developers, and researchers who want mathematically grounded insight into password strength — without relying on opaque online tools.
 
@@ -67,7 +67,7 @@ make
 You will be presented with an interactive menu:
 
 ```
-========= Password Toolkit =========
+============= Entropy =============
   1. Verify entropy of a password
   2. Generate a password
   3. Quit
