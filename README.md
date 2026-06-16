@@ -1,5 +1,5 @@
 <div align="center">
-<h1><a href="https://github.com/effjy/entropy/"><img src="titles/entropy-title.svg" height="44" alt="Entropy"></a></h1>
+<h1><a href="https://github.com/effjy/entropy/"><img src="titles/entropy-title.svg" height="52" alt="Entropy"></a></h1>
 </div>
 <div align="center">
 
